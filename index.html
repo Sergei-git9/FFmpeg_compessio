@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Сжатие видео</title>
+  <script src="https://unpkg.com"></script>
+  <style>
+    body { font-family: -apple-system, sans-serif; padding: 20px; max-width: 400px; margin: auto; text-align: center; }
+    input, button { width: 100%; padding: 15px; margin-top: 15px; font-size: 16px; border-radius: 10px; }
+    button { background: #007AFF; color: white; border: none; font-weight: bold; }
+    button:disabled { background: #ccc; }
+    #status { margin-top: 20px; color: #555; }
+  </style>
+</head>
+<body>
+  <h2>Сжать видео</h2>
+  <input type="file" id="uploader" accept="video/*">
+  <button id="btn" disabled>Сжать</button>
+  <div id="status">Выберите файл</div>
+
+  <script>
+    const { createFFmpeg, fetchFile } = FFmpeg;
+    const ffmpeg = createFFmpeg({ log: false, mainName: 'main', corePath: 'https://unpkg.com' });
+    const uploader = document.getElementById('uploader');
+    const btn = document.getElementById('btn');
+    const status = document.getElementById('status');
+
+    uploader.onchange = () => { if (uploader.files.length) btn.disabled = false; };
+
+    btn.onclick = async () => {
+      btn.disabled = true;
+      const file = uploader.files[0];
+      status.innerText = 'Загрузка движка...';
+      if (!ffmpeg.isLoaded()) await ffmpeg.load();
+
+      status.innerText = 'Сжимаем (не сворачивайте браузер)...';
+      ffmpeg.FS('writeFile', 'input.mp4', await fetchFile(file));
+      await ffmpeg.run('-i', 'input.mp4', '-vcodec', 'libx264', '-crf', '28', '-preset', 'ultrafast', 'output.mp4');
+
+      const data = ffmpeg.FS('readFile', 'output.mp4');
+      const url = URL.createObjectURL(new Blob([data.buffer], { type: 'video/mp4' }));
+      
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'compressed_' + file.name;
+      a.click();
+      status.innerText = 'Готово! Файл скачан.';
+      btn.disabled = false;
+    };
+  </script>
+</body>
+</html>
